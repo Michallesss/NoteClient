@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:core="clr-namespace:NoteClient.Core"
+             x:Class="NoteClient.MainPage">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="25*" />
+            <ColumnDefinition Width="75*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <VerticalStackLayout Grid.ColumnSpan="2">
+            <HorizontalStackLayout Grid.Row="0" Margin="10, 5, 10, 5" Spacing="10" HorizontalOptions="Center">
+                <Button Text="Połącz" Clicked="OnConnectClicked" BackgroundColor="#007ACC" />
+                <Label x:Name="StatusLabel" Text="Niepołączony" TextColor="Orange" VerticalOptions="Center" FontAttributes="Bold" />
+            </HorizontalStackLayout>
+            <Entry Margin="10, 0, 10, 10" Placeholder="Search notes, tags" x:Name="SearchBar" />
+        </VerticalStackLayout>
+
+        <ScrollView Grid.Row="1" Grid.Column="0">
+            <VerticalStackLayout Margin="10">
+                <Button Text="+ Nowa notatka" Clicked="OnNewNoteClicked" BackgroundColor="#4CAF50" Margin="0, 0, 0, 10"/>
+
+                <CollectionView SelectionMode="Single" 
+                                x:Name="NotesList" 
+                                ItemsSource="{Binding NotesCollection}"
+                                SelectionChanged="OnNoteSelected">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="core:Note">
+                            <HorizontalStackLayout Spacing="5" Padding="5, 2" Margin="0, 1">
+                                <Label Text="{Binding Title}" VerticalOptions="Center" FontAttributes="Bold" FontSize="16"/>
+                                <Button Text="Usuń" 
+                                        Clicked="OnDeleteClicked" 
+                                        CommandParameter="{Binding Title}" 
+                                        BackgroundColor="#D32F2F" 
+                                        HorizontalOptions="EndAndExpand"
+                                        FontSize="12" HeightRequest="30"/>
+                            </HorizontalStackLayout>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Column="1" Grid.RowSpan="2" Margin="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="35*" />
+                <ColumnDefinition Width="40*" />
+                <ColumnDefinition Width="25*" />
+            </Grid.ColumnDefinitions>
+
+            <Entry Text="{Binding SelectedNote.Title}" FontSize="Large" x:Name="TitleEntry" />
+            <Label Grid.Column="1" Text="{Binding SelectedNote.TagsDisplay}" x:Name="TagsLabel" VerticalOptions="Center" />
+            <Label Grid.Column="2" Text="{Binding SelectedNote.Created}" x:Name="DateLabel" VerticalOptions="Center" HorizontalTextAlignment="End" />
+
+            <ScrollView Grid.Row="1" Grid.ColumnSpan="3" Margin="0, 10, 0, 10">
+                <Editor Text="{Binding SelectedNote.Body}" 
+                        x:Name="ContentEditor" 
+                        AutoSize="TextChanges" 
+                        IsEnabled="True"/>
+            </ScrollView>
+
+            <HorizontalStackLayout Grid.Row="2" Grid.ColumnSpan="3" HorizontalOptions="EndAndExpand" Spacing="10">
+                <Button Text="Zapisz (Edytuj)" Clicked="OnEditNoteClicked" BackgroundColor="#4CAF50" x:Name="SaveButton" />
+            </HorizontalStackLayout>
+        </Grid>
+    </Grid>
+
+</ContentPage>
