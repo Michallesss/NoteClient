@@ -7,13 +7,11 @@ using System.Text.Json;
 
 namespace NoteClient
 {
-    // Implementacja INotifyPropertyChanged dla bindowania
     public partial class MainPage : ContentPage, INotifyPropertyChanged
     {
-        // Kolekcja notatek dla CollectionView
+        public event PropertyChangedEventHandler PropertyChanged;
         public ObservableCollection<Note> NotesCollection { get; set; } = new ObservableCollection<Note>();
 
-        // Właściwość przechowująca zaznaczoną notatkę, dla bindowania po prawej stronie
         private Note _selectedNote;
         public Note SelectedNote
         {
@@ -24,17 +22,14 @@ namespace NoteClient
                 {
                     _selectedNote = value;
                     OnPropertyChanged();
-                    // Zaktualizuj kontrolki Entry, aby umożliwić edycję
                     TitleEntry.Text = value?.Title;
                     ContentEditor.Text = value?.Body;
-                    // Ustaw stan edycji (tylko jeśli notatka istnieje)
                     TitleEntry.IsEnabled = value != null && !_isAddingNew;
                     ContentEditor.IsEnabled = value != null || _isAddingNew;
                 }
             }
         }
 
-        // Pomocnicza flaga stanu
         private bool _isAddingNew = false;
 
         private TcpClient _client;
@@ -44,10 +39,8 @@ namespace NoteClient
         public MainPage()
         {
             InitializeComponent();
-            BindingContext = this; // Kontekst bindowania ustawiony na tę stronę
+            BindingContext = this;
         }
-
-        // --- ZDARZENIA UI ---
 
         private async void OnConnectClicked(object sender, EventArgs e)
         {
@@ -67,7 +60,6 @@ namespace NoteClient
                 StatusLabel.Text = "Połączono";
                 StatusLabel.TextColor = Colors.LightGreen;
 
-                // Uruchomienie pętli nasłuchującej w tle
                 _ = Task.Run(ReceiveLoop);
             }
             catch (Exception ex)
@@ -80,7 +72,6 @@ namespace NoteClient
 
         private void OnNoteSelected(object sender, SelectionChangedEventArgs e)
         {
-            // Resetujemy stan 'nowej notatki' i ustawiamy zaznaczoną notatkę
             _isAddingNew = false;
             var selectedNote = e.CurrentSelection.FirstOrDefault() as Note;
             SelectedNote = selectedNote;
@@ -88,10 +79,9 @@ namespace NoteClient
 
         private void OnNewNoteClicked(object sender, EventArgs e)
         {
-            // Resetowanie wszystkich pól i ustawienie stanu dodawania
             _isAddingNew = true;
             SelectedNote = new Note { Title = "Nowa notatka", Body = "", Tags = new List<string> { "draft" }, Version = 1 };
-            NotesList.SelectedItem = null; // Odznaczamy cokolwiek było zaznaczone
+            NotesList.SelectedItem = null;
             TitleEntry.IsEnabled = true;
             ContentEditor.IsEnabled = true;
         }
@@ -107,14 +97,11 @@ namespace NoteClient
                 return;
             }
 
-            // Utwórz lub edytuj notatkę
             SelectedNote.Title = TitleEntry.Text;
-            SelectedNote.Body = ContentEditor.Text; // Zawsze bierzemy treść z Editora
+            SelectedNote.Body = ContentEditor.Text;
 
-            // Wysyłamy do serwera
             await SendNoteToSever(SelectedNote);
 
-            // Wychodzimy ze stanu dodawania nowej, jeśli w nim byliśmy
             _isAddingNew = false;
         }
 
@@ -122,7 +109,6 @@ namespace NoteClient
         {
             if (!_isConnected) return;
 
-            // Pobieranie tytułu z CommandParameter (jeśli kliknięto przycisk obok listy)
             string titleToDelete = (sender as Button)?.CommandParameter as string;
 
             if (string.IsNullOrEmpty(titleToDelete))
@@ -136,24 +122,20 @@ namespace NoteClient
                 return;
             }
 
-            // Tworzymy "stub" do usunięcia
             var noteStub = new Note { Title = titleToDelete };
             string json = JsonSerializer.Serialize(noteStub);
 
             await Protocol4P.SendFrameAsync(_stream, Protocol4P.TYPE_DELETE, json);
         }
 
-        // --- LOGIKA SIECIOWA I SYNCHRONIZACJA ---
-
         private async Task SendNoteToSever(Note note)
         {
-            // Szyfrujemy treść
             var payload = new Note
             {
                 Title = note.Title,
                 Created = note.Created ?? DateTime.Now.ToString("s"),
                 Encrypted = true,
-                Body = CryptoEngine.Encrypt(note.Body), // Wysłana treść musi być zaszyfrowana
+                Body = CryptoEngine.Encrypt(note.Body),
                 Tags = note.Tags,
                 Version = note.Version
             };
@@ -172,7 +154,6 @@ namespace NoteClient
                     var frame = await Protocol4P.ReadFrameAsync(_stream);
                     if (frame == null) break;
 
-                    // KLUCZOWE: Cała obsługa UI musi być w Dispatcherze
                     MainThread.BeginInvokeOnMainThread(async () =>
                     {
                         switch (frame.Type)
@@ -192,7 +173,6 @@ namespace NoteClient
                             case Protocol4P.TYPE_UPDATE_SIGNAL:
                                 await DisplayAlert("System", "Serwer wymusił pełną synchronizację...", "OK");
                                 NotesCollection.Clear();
-                                // Wysyłamy żądanie o wszystkie dane
                                 await Protocol4P.SendFrameAsync(_stream, Protocol4P.TYPE_REQ_SYNC, "{}");
                                 break;
                         }
@@ -213,29 +193,26 @@ namespace NoteClient
                 var note = JsonSerializer.Deserialize<Note>(json);
                 if (note.Encrypted)
                 {
-                    note.Body = CryptoEngine.Decrypt(note.Body); // Odszyfruj treść do wyświetlania
+                    note.Body = CryptoEngine.Decrypt(note.Body);
                 }
 
                 var existing = NotesCollection.FirstOrDefault(n => n.Title == note.Title);
                 if (existing != null)
                 {
-                    // Aktualizacja istniejącej notatki
                     int idx = NotesCollection.IndexOf(existing);
                     NotesCollection[idx] = note;
                 }
                 else
                 {
-                    // Dodanie nowej notatki
                     NotesCollection.Add(note);
                 }
 
-                // Jeśli akurat edytowaliśmy/dodawaliśmy tę notatkę, odśwież prawą stronę
                 if (SelectedNote != null && SelectedNote.Title == note.Title)
                 {
                     SelectedNote = note;
                 }
             }
-            catch { /* Ignorujemy błędy parsowania */ }
+            catch { /* Ignoruje błędy parsowania */ }
         }
 
         private void HandleIncomingDelete(string json)
@@ -246,7 +223,6 @@ namespace NoteClient
             if (toRemove != null)
             {
                 NotesCollection.Remove(toRemove);
-                // Jeśli usunięta notatka była zaznaczona, czyścimy prawy panel
                 if (SelectedNote != null && SelectedNote.Title == toRemove.Title)
                 {
                     SelectedNote = null;
@@ -254,8 +230,6 @@ namespace NoteClient
             }
         }
 
-        // Wymagane przez INotifyPropertyChanged
-        public event PropertyChangedEventHandler PropertyChanged;
         protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
